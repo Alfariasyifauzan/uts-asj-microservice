@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>UTS ASJ - Microservice CRUD</title>
+    <style>
+        body { font-family: sans-serif; max-width: 800px; margin: auto; padding: 20px; }
+        .user-card { border: 1px solid #ddd; padding: 15px; margin-bottom: 10px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; }
+        input { margin-bottom: 10px; padding: 8px; width: 100%; }
+        button { cursor: pointer; padding: 10px; background: #007bff; color: white; border: none; border-radius: 4px; }
+        .btn-delete { background: #dc3545; }
+    </style>
+</head>
+<body>
+    <h2>Manajemen Pengguna (Microservice)</h2>
+    <form id="userForm">
+        <input type="text" id="name" placeholder="Nama Lengkap" required>
+        <input type="email" id="email" placeholder="Email Aktif" required>
+        <input type="file" id="photo" accept="image/*" required>
+        <button type="submit" id="submitBtn">Tambah User</button>
+    </form>
+
+    <hr>
+    <h3>Daftar Pengguna</h3>
+    <div id="userList">Memuat data...</div>
+
+<script>
+    const API_URL = `http://${window.location.hostname}:8080/users`;
+    let editId = null; // Penanda jika sedang dalam mode edit
+
+    const userForm = document.getElementById('userForm');
+    const submitBtn = document.getElementById('submitBtn');
+
+    userForm.onsubmit = async (e) => {
+        e.preventDefault();
+        submitBtn.disabled = true;
+
+        const formData = new FormData();
+        formData.append('name', document.getElementById('name').value);
+        formData.append('email', document.getElementById('email').value);
+        if (document.getElementById('photo').files[0]) {
+            formData.append('photo', document.getElementById('photo').files[0]);
+        }
+
+        try {
+            // Jika editId ada, gunakan method POST ke endpoint update, jika tidak gunakan POST biasa (Create)
+            const url = editId ? `${API_URL}/${editId}` : API_URL;
+            const res = await fetch(url, { method: 'POST', body: formData });
+
+            if (res.ok) {
+                alert(editId ? "Data Berhasil Diperbarui!" : "User Berhasil Ditambah!");
+                resetForm();
+                loadUsers();
+            }
+        } catch (err) { alert("Gagal memproses data"); }
+        finally { submitBtn.disabled = false; }
+    };
+
+    function prepareUpdate(id, name, email) {
+        editId = id;
+        document.getElementById('name').value = name;
+        document.getElementById('email').value = email;
+        document.getElementById('photo').required = false; // Saat update foto opsional
+        submitBtn.innerText = "Simpan Perubahan";
+        submitBtn.style.background = "#28a745";
+        window.scrollTo(0,0);
+    }
+
+    function resetForm() {
+        editId = null;
+        userForm.reset();
+        document.getElementById('photo').required = true;
+        submitBtn.innerText = "Tambah User";
+        submitBtn.style.background = "#007bff";
+    }
+
+    async function loadUsers() {
+        const res = await fetch(API_URL);
+        const users = await res.json();
+        document.getElementById('userList').innerHTML = users.map(u => `
+            <div class="user-card">
+                <div>
+                    <strong>${u.name}</strong> (${u.email})<br>
+                    <small>File: ${u.photo_url}</small>
+                </div>
+                <div>
+                    <button onclick="prepareUpdate(${u.id}, '${u.name}', '${u.email}')" style="background:orange">Edit</button>
+                    <button class="btn-delete" onclick="deleteUser(${u.id})">Hapus</button>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    async function deleteUser(id) {
+        if (confirm("Hapus data?")) {
+            await fetch(`${API_URL}/${id}`, { method: 'DELETE' });
+            loadUsers();
+        }
+    }
+    loadUsers();
+</script>
+</body>
+</html>
